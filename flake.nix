@@ -47,7 +47,12 @@
         crate2nixSrc = pkgs.applyPatches {
           name = "crate2nix-source";
           src = crate2nix;
-          patches = [./nix/crate2nix-target-dependencies.patch];
+          patches = [
+            ./nix/crate2nix-target-dependencies.patch
+            # Leaves golem's embed-builtin-artifacts feature out of the other
+            # members, so that golem shares their builds with golem-cli's.
+            ./nix/crate2nix-member-root-features.patch
+          ];
         };
         cargoNix = (import "${crate2nixSrc}/tools.nix" {inherit pkgs;}).appliedCargoNix {
           name = "golem";

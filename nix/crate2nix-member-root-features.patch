@@ -1,0 +1,33 @@
+--- a/crate2nix/templates/nix/crate2nix/default.nix
++++ b/crate2nix/templates/nix/crate2nix/default.nix
+@@ -5466,7 +5466,10 @@
+             ;
+           packageId = rootPackageId;
+           features =
+-            if rootPackageId == packageId then features else memberFeatures.${rootPackageId} or rootFeatures;
++            if rootPackageId == packageId then
++              features
++            else
++              memberFeatures.${rootPackageId} or (declaredFeatures crateConfigs.${rootPackageId} rootFeatures);
+         };
+       mergeRoots = featuresByPackageId: lib.foldl' mergeRoot featuresByPackageId rootPackageIds;
+       # The dev-dependencies of a root are only resolved with the root itself,
+@@ -5588,6 +5591,18 @@
+     else
+       builtins.filter (feature: feature != "default") features;
+ 
++  # The features of `features` that `crateConfig` declares, and those of its
++  # dependencies (`dep/feature`), as cargo gives `--features` to each of
++  # several selected packages. Others would change the build of a member that
++  # does not have them, so that it is no longer shared with the builds
++  # without them.
++  declaredFeatures =
++    crateConfig: features:
++    builtins.filter (
++      feature:
++      feature == "default" || lib.hasInfix "/" feature || (crateConfig.features or { }) ? ${feature}
++    ) features;
++
+   /*
+     `mergePackageFeaturesImpl` for a root crate. It is resolved with `features`
+     and with those that the roots resolved before it (in `featuresByPackageId`)
