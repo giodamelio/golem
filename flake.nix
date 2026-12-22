@@ -57,23 +57,37 @@
           # names tell apart the two builds of a crate that build-override makes.
           embedLib = false;
           cargo = toolchain;
-          crate2nixConfig = {
-            baseConfig = "0.16";
-            toolchain.package = _: toolchain;
-            # Build scripts and include_str! reach into sibling directories
-            # (proto, openapi, sdks, golem-skills), so every local crate sees the
-            # whole repository.
-            localCrates = {
-              src = repoSrc;
-              workspaceMember = true;
-            };
-            # Their build scripts run `git describe`, which falls back to 0.0.0
-            # outside a checkout but fails when git is missing.
-            crates.golem-common.nativeBuildInputs = [pkgs.git];
-            crates.golem-cli.nativeBuildInputs = [pkgs.git];
-            # With cargo's default of 16, rustc's LLVM phase for this crate takes
-            # more memory than a 64 GB machine has.
-            cargoProfiles.release.package.golem-worker-executor.codegen-units = 4;
+          inherit crate2nixConfig;
+        };
+        crate2nixConfig = {
+          baseConfig = "0.16";
+          toolchain.package = _: toolchain;
+          # Build scripts and include_str! reach into sibling directories
+          # (proto, openapi, sdks, golem-skills), so every local crate sees the
+          # whole repository.
+          localCrates = {
+            src = repoSrc;
+            workspaceMember = true;
+          };
+          # Their build scripts run `git describe`, which falls back to 0.0.0
+          # outside a checkout but fails when git is missing.
+          crates.golem-common.nativeBuildInputs = [pkgs.git];
+          crates.golem-cli.nativeBuildInputs = [pkgs.git];
+          # With cargo's default of 16, rustc's LLVM phase for this crate takes
+          # more memory than a 64 GB machine has.
+          cargoProfiles.release.package.golem-worker-executor.codegen-units = 4;
+        };
+        # golem embeds the built-in tools, so that it needs no download or
+        # checkout to provision them. golem-cli builds the tools, so golem
+        # comes from a second instance whose config can refer to them.
+        embeddingCargoNix = cargoNix.override {
+          rootFeatures = ["default" "embed-builtin-artifacts"];
+          crate2nixConfig = lib.recursiveUpdate crate2nixConfig {
+            # Its build script reads each artifact from the path that
+            # builtin-artifacts.json gives, relative to the repository.
+            crates.golem-registry-service.preConfigure = lib.concatStrings (lib.mapAttrsToList
+              (id: file: "install -Dm644 ${file} ../${builtinArtifacts.${id}.path}\n")
+              builtinTools.files);
           };
         };
         builtinTools = import ./nix/builtin-tools.nix {
@@ -82,16 +96,17 @@
           buildToolchain = toolchain;
           golemCli = cargoNix.workspaceMembers.golem-cli.build;
         };
+        builtinArtifacts = lib.importJSON ./builtin-artifacts.json;
       in {
         rust-toolchains.channel = "nightly";
         rust-toolchains.devShell.packages = [pkgs.crate2nix];
 
         packages =
           {
-            golem = cargoNix.workspaceMembers.golem.build;
+            golem = embeddingCargoNix.workspaceMembers.golem.build;
             golem-cli = cargoNix.workspaceMembers.golem-cli.build;
           }
-          // lib.mapAttrs' (_: tool: lib.nameValuePair tool.pname tool) builtinTools;
+          // builtinTools.packages;
       };
     };
 }

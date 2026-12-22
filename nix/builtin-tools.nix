@@ -249,25 +249,29 @@
         runHook postInstall
       '';
     };
-in
-  {inherit wasiSdk wasmRquickjs tsSdkWrappers tsSdk;}
-  // {
-    js-ts-tools = mkJsTool {
-      dir = "js-ts-tools";
-      npmDepsHash = "sha256-sKhYoFVmPskzItqBgFcONKt4T9gSs8SbH7EwFNaBBEU=";
-      npmScripts = ["build:upstream"];
-      copyCommands = {
-        javascript_tools = "copy-javascript";
-        typescript_tools = "copy-typescript";
+  jsTsTools = mkJsTool {
+    dir = "js-ts-tools";
+    npmDepsHash = "sha256-sKhYoFVmPskzItqBgFcONKt4T9gSs8SbH7EwFNaBBEU=";
+    npmScripts = ["build:upstream"];
+    copyCommands = {
+      javascript_tools = "copy-javascript";
+      typescript_tools = "copy-typescript";
+    };
+  };
+
+  tools =
+    {
+      javascript_tools = jsTsTools;
+      typescript_tools = jsTsTools;
+      git_tool = mkJsTool {
+        dir = "git";
+        npmDepsHash = "sha256-j3coosWDpuIHpAZe78XrtNycgu0uYclBfF0gEnFxc/k=";
+        copyCommands.git_tool = "copy";
       };
-    };
-    git_tool = mkJsTool {
-      dir = "git";
-      npmDepsHash = "sha256-j3coosWDpuIHpAZe78XrtNycgu0uYclBfF0gEnFxc/k=";
-      copyCommands.git_tool = "copy";
-    };
-  }
-  // lib.mapAttrs mkTool {
+    }
+    // rustTools;
+
+  rustTools = lib.mapAttrs mkTool {
     web_fetch.wasm = "golem_web_fetch.wasm";
     filesystem_tools.wasm = "golem_filesystem_tools.wasm";
     otlp_exporter.wasm = "otlp_exporter.wasm";
@@ -279,4 +283,11 @@ in
       wasm = "golem_python.wasm";
       cargoArgs = ["--lib"];
     };
-  }
+  };
+in {
+  packages = lib.listToAttrs (map (drv: lib.nameValuePair drv.pname drv)
+    ([wasiSdk wasmRquickjs tsSdkWrappers tsSdk] ++ lib.unique (builtins.attrValues tools)));
+
+  # The built file of each artifact, by its ID in builtin-artifacts.json.
+  files = lib.mapAttrs (id: entry: "${tools.${id}}/${baseNameOf entry.path}") artifacts;
+}
