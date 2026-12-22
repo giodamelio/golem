@@ -28,10 +28,22 @@
 
       perSystem = {
         config,
+        lib,
         pkgs,
         ...
       }: let
         toolchain = config.rust-toolchains.buildToolchain;
+        # Leaves out this fork's Nix files, so that editing them does not
+        # rebuild every local crate.
+        repoSrc = lib.fileset.toSource {
+          root = ./.;
+          fileset = lib.fileset.difference ./. (lib.fileset.unions [
+            ./flake.nix
+            ./flake.lock
+            ./.envrc
+            ./nix
+          ]);
+        };
         crate2nixSrc = pkgs.applyPatches {
           name = "crate2nix-source";
           src = crate2nix;
@@ -52,7 +64,7 @@
             # (proto, openapi, sdks, golem-skills), so every local crate sees the
             # whole repository.
             localCrates = {
-              src = ./.;
+              src = repoSrc;
               workspaceMember = true;
             };
             # Their build scripts run `git describe`, which falls back to 0.0.0
