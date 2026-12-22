@@ -41,6 +41,9 @@
           name = "golem";
           src = ./.;
           manifestsOnly = true;
+          # Takes crate2nix's buildRustCrate under baseConfig 0.16, whose file
+          # names tell apart the two builds of a crate that build-override makes.
+          embedLib = false;
           cargo = toolchain;
           crate2nixConfig = {
             baseConfig = "0.16";
