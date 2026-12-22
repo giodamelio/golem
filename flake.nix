@@ -129,6 +129,13 @@
             golem-cli = withComponentToolchains cargoNix.workspaceMembers.golem-cli.build;
           }
           // builtinTools.packages;
+
+        # Kept out of the default shell: the binaries name the commit and take
+        # the whole repository as source, so direnv would rebuild them after
+        # every edit.
+        devShells.golem = pkgs.mkShell {
+          packages = with config.packages; [golem golem-cli wasm-rquickjs-cli];
+        };
       };
     };
 }
