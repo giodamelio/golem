@@ -102,8 +102,10 @@
         builtinArtifacts = lib.importJSON ./builtin-artifacts.json;
         # The build scripts of golem-common and golem-cli take the version from
         # `git describe --tags`, but the source here has no repository and the
-        # flake sees no tags, so the version names the commit instead.
-        version = "0.0.0-g${inputs.self.shortRev or inputs.self.dirtyShortRev}";
+        # flake sees no tags. The version names the source rather than the
+        # commit, so that a commit of only this fork's Nix files rebuilds
+        # nothing.
+        version = "0.0.0-src.${builtins.substring 0 7 (baseNameOf repoSrc)}";
         gitDescribe = pkgs.writeShellScriptBin "git" ''
           if [ "''${1-}" = describe ]; then
             echo "v${version}"
@@ -135,9 +137,8 @@
           }
           // builtinTools.packages;
 
-        # Kept out of the default shell: the binaries name the commit and take
-        # the whole repository as source, so direnv would rebuild them after
-        # every edit.
+        # Kept out of the default shell: the binaries take the whole repository
+        # as source, so direnv would rebuild them after every edit.
         devShells.golem = pkgs.mkShell {
           packages = with config.packages; [golem golem-cli wasm-rquickjs-cli];
         };
