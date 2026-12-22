@@ -59,6 +59,9 @@
             # outside a checkout but fails when git is missing.
             crates.golem-common.nativeBuildInputs = [pkgs.git];
             crates.golem-cli.nativeBuildInputs = [pkgs.git];
+            # With cargo's default of 16, rustc's LLVM phase for this crate takes
+            # more memory than a 64 GB machine has.
+            cargoProfiles.release.package.golem-worker-executor.codegen-units = 4;
           };
         };
       in {
