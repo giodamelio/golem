@@ -1,0 +1,54 @@
+--- a/crate2nix/src/resolve.rs
++++ b/crate2nix/src/resolve.rs
+@@ -1562,6 +1562,7 @@
+ /// on which to perform the join in the general case.
+ struct ResolvedDependencies<'a> {
+     package: &'a Package,
++    node: &'a Node,
+     /// Packages references in the NodeDeps of this package.
+     resolved_packages_by_crate_name: HashMap<String, Vec<&'a Package>>,
+ }
+@@ -1597,6 +1598,7 @@
+         }
+         Ok(ResolvedDependencies {
+             package,
++            node,
+             resolved_packages_by_crate_name,
+         })
+     }
+@@ -1607,6 +1609,7 @@
+     ) -> Vec<ResolvedDependency> {
+         let ResolvedDependencies {
+             package,
++            node,
+             resolved_packages_by_crate_name,
+         } = self;
+ 
+@@ -1664,6 +1667,27 @@
+                                 })
+                                 .collect()
+                         } else {
++                            matches
++                        };
++
++                        // A version requirement can also match several locked versions when the
++                        // same crate is declared once per target, e.g. `getrandom = ">=0.3, <0.5"`
++                        // for all targets and `getrandom = "0.4"` for wasm32. The resolve node
++                        // records which locked version each kind and target resolved to.
++                        let matches = if matches.len() > 1 {
++                            matches
++                                .into_iter()
++                                .filter(|p| {
++                                    node.deps.iter().any(|node_dep| {
++                                        node_dep.pkg == p.id
++                                            && node_dep.dep_kinds.iter().any(|dep_kind| {
++                                                dep_kind.kind == package_dep.kind
++                                                    && dep_kind.target == package_dep.target
++                                            })
++                                    })
++                                })
++                                .collect()
++                        } else {
+                             matches
+                         };
+ 

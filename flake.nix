@@ -6,11 +6,16 @@
       url = "github:hercules-ci/flake-parts";
       inputs.nixpkgs-lib.follows = "nixpkgs";
     };
+    crate2nix = {
+      url = "github:nix-community/crate2nix";
+      flake = false;
+    };
   };
 
   outputs = inputs @ {
     flake-parts,
     rust-toolchains,
+    crate2nix,
     ...
   }:
     flake-parts.lib.mkFlake {inherit inputs;} {
@@ -21,9 +26,42 @@
 
       systems = ["x86_64-linux" "aarch64-linux" "aarch64-darwin"];
 
-      perSystem = {pkgs, ...}: {
+      perSystem = {
+        config,
+        pkgs,
+        ...
+      }: let
+        toolchain = config.rust-toolchains.buildToolchain;
+        crate2nixSrc = pkgs.applyPatches {
+          name = "crate2nix-source";
+          src = crate2nix;
+          patches = [./nix/crate2nix-target-dependencies.patch];
+        };
+        cargoNix = (import "${crate2nixSrc}/tools.nix" {inherit pkgs;}).appliedCargoNix {
+          name = "golem";
+          src = ./.;
+          manifestsOnly = true;
+          cargo = toolchain;
+          crate2nixConfig = {
+            baseConfig = "0.16";
+            toolchain.package = _: toolchain;
+            # Build scripts and include_str! reach into sibling directories
+            # (proto, openapi, sdks, golem-skills), so every local crate sees the
+            # whole repository.
+            localCrates = {
+              src = ./.;
+              workspaceMember = true;
+            };
+          };
+        };
+      in {
         rust-toolchains.channel = "nightly";
         rust-toolchains.devShell.packages = [pkgs.crate2nix];
+
+        packages = {
+          golem = cargoNix.workspaceMembers.golem.build;
+          golem-cli = cargoNix.workspaceMembers.golem-cli.build;
+        };
       };
     };
 }
