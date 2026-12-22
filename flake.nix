@@ -80,6 +80,7 @@
           inherit lib pkgs rust-toolchains;
           root = ./.;
           buildToolchain = toolchain;
+          golemCli = cargoNix.workspaceMembers.golem-cli.build;
         };
       in {
         rust-toolchains.channel = "nightly";
