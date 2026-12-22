@@ -55,6 +55,10 @@
               src = ./.;
               workspaceMember = true;
             };
+            # Their build scripts run `git describe`, which falls back to 0.0.0
+            # outside a checkout but fails when git is missing.
+            crates.golem-common.nativeBuildInputs = [pkgs.git];
+            crates.golem-cli.nativeBuildInputs = [pkgs.git];
           };
         };
       in {
