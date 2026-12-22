@@ -123,6 +123,8 @@
           pkgs.symlinkJoin {
             inherit (drv) name;
             paths = [drv];
+            # Otherwise nix run takes the program from the name, rust_golem.
+            meta.mainProgram = drv.crateName;
             nativeBuildInputs = [pkgs.makeWrapper];
             postBuild = ''
               for program in $out/bin/*; do
@@ -139,7 +141,8 @@
             golem = withComponentToolchains embeddingCargoNix.workspaceMembers.golem.build;
             golem-cli = withComponentToolchains cargoNix.workspaceMembers.golem-cli.build;
           }
-          // builtinTools.packages;
+          // builtinTools.packages
+          // {default = config.packages.golem;};
 
         # Kept out of the default shell: the binaries take the whole repository
         # as source, so direnv would rebuild them after every edit.
