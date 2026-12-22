@@ -1,13 +1,10 @@
 {
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+    rust-toolchains.url = "github:giodamelio/rust-toolchains";
+    nixpkgs.follows = "rust-toolchains/nixpkgs";
     flake-parts = {
       url = "github:hercules-ci/flake-parts";
       inputs.nixpkgs-lib.follows = "nixpkgs";
-    };
-    rust-toolchains = {
-      url = "github:giodamelio/rust-toolchains";
-      inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
