@@ -76,14 +76,21 @@
             cargoProfiles.release.package.golem-worker-executor.codegen-units = 4;
           };
         };
+        builtinTools = import ./nix/builtin-tools.nix {
+          inherit lib pkgs rust-toolchains;
+          root = ./.;
+          buildToolchain = toolchain;
+        };
       in {
         rust-toolchains.channel = "nightly";
         rust-toolchains.devShell.packages = [pkgs.crate2nix];
 
-        packages = {
-          golem = cargoNix.workspaceMembers.golem.build;
-          golem-cli = cargoNix.workspaceMembers.golem-cli.build;
-        };
+        packages =
+          {
+            golem = cargoNix.workspaceMembers.golem.build;
+            golem-cli = cargoNix.workspaceMembers.golem-cli.build;
+          }
+          // lib.mapAttrs' (_: tool: lib.nameValuePair tool.pname tool) builtinTools;
       };
     };
 }
