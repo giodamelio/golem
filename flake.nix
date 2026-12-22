@@ -69,10 +69,8 @@
             src = repoSrc;
             workspaceMember = true;
           };
-          # Their build scripts run `git describe`, which falls back to 0.0.0
-          # outside a checkout but fails when git is missing.
-          crates.golem-common.nativeBuildInputs = [pkgs.git];
-          crates.golem-cli.nativeBuildInputs = [pkgs.git];
+          crates.golem-common.nativeBuildInputs = [gitDescribe];
+          crates.golem-cli.nativeBuildInputs = [gitDescribe];
           # With cargo's default of 16, rustc's LLVM phase for this crate takes
           # more memory than a 64 GB machine has.
           cargoProfiles.release.package.golem-worker-executor.codegen-units = 4;
@@ -97,14 +95,38 @@
           golemCli = cargoNix.workspaceMembers.golem-cli.build;
         };
         builtinArtifacts = lib.importJSON ./builtin-artifacts.json;
+        # The build scripts of golem-common and golem-cli take the version from
+        # `git describe --tags`, but the source here has no repository and the
+        # flake sees no tags, so the version names the commit instead.
+        version = "0.0.0-g${inputs.self.shortRev or inputs.self.dirtyShortRev}";
+        gitDescribe = pkgs.writeShellScriptBin "git" ''
+          if [ "''${1-}" = describe ]; then
+            echo "v${version}"
+          else
+            echo "git: only describe is available in the Nix build" >&2
+            exit 1
+          fi
+        '';
+        # golem-cli builds components with these when PATH has none of its own.
+        withComponentToolchains = drv:
+          pkgs.symlinkJoin {
+            inherit (drv) name;
+            paths = [drv];
+            nativeBuildInputs = [pkgs.makeWrapper];
+            postBuild = ''
+              for program in $out/bin/*; do
+                wrapProgram $program --suffix PATH : ${lib.makeBinPath [pkgs.nodejs_24 builtinTools.toolchain]}
+              done
+            '';
+          };
       in {
         rust-toolchains.channel = "nightly";
         rust-toolchains.devShell.packages = [pkgs.crate2nix];
 
         packages =
           {
-            golem = embeddingCargoNix.workspaceMembers.golem.build;
-            golem-cli = cargoNix.workspaceMembers.golem-cli.build;
+            golem = withComponentToolchains embeddingCargoNix.workspaceMembers.golem.build;
+            golem-cli = withComponentToolchains cargoNix.workspaceMembers.golem-cli.build;
           }
           // builtinTools.packages;
       };

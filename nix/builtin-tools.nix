@@ -285,7 +285,9 @@
     };
   };
 in {
-  packages = lib.listToAttrs (map (drv: lib.nameValuePair drv.pname drv)
+  inherit toolchain;
+
+  packages =lib.listToAttrs (map (drv: lib.nameValuePair drv.pname drv)
     ([wasiSdk wasmRquickjs tsSdkWrappers tsSdk] ++ lib.unique (builtins.attrValues tools)));
 
   # The built file of each artifact, by its ID in builtin-artifacts.json.
