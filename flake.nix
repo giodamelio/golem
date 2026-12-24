@@ -132,6 +132,22 @@
               done
             '';
           };
+        # Unlike lib.addMetaAttrs, keeps the derivation, which is then the same
+        # as golem's own dependency on the crate.
+        service = member: program: member.build // {meta = member.build.meta // {mainProgram = program;};};
+        # The binaries of upstream's release archive, one for each image of a
+        # distributed cluster. Upstream also builds the shard manager with its
+        # kubernetes feature, an opt-in health check mode, but that changes the
+        # features of 115 shared crates; the default gRPC health check works on
+        # Kubernetes too.
+        services = {
+          golem-registry-service = service embeddingCargoNix.workspaceMembers.golem-registry-service "golem-registry-service";
+          golem-shard-manager = service cargoNix.workspaceMembers.golem-shard-manager "golem-shard-manager";
+          golem-worker-service = service cargoNix.workspaceMembers.golem-worker-service "golem-worker-service";
+          golem-component-compilation-service = service cargoNix.workspaceMembers.golem-component-compilation-service "golem-component-compilation-service";
+          golem-worker-executor = service cargoNix.workspaceMembers.golem-worker-executor "worker-executor";
+          golem-xfs-quotad = service cargoNix.workspaceMembers.golem-xfs-quotad "golem-xfs-quotad";
+        };
       in {
         rust-toolchains.channel = "nightly";
         rust-toolchains.devShell.packages = [pkgs.crate2nix];
@@ -142,6 +158,7 @@
             golem-cli = withComponentToolchains cargoNix.workspaceMembers.golem-cli.build;
           }
           // builtinTools.packages
+          // services
           // {default = config.packages.golem;};
 
         # Kept out of the default shell: the binaries take the whole repository
